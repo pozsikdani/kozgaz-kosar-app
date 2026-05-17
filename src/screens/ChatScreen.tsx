@@ -20,7 +20,7 @@ import {
   collection,
   query,
   orderBy,
-  limit,
+  limitToLast,
   onSnapshot,
   addDoc,
   doc,
@@ -175,10 +175,13 @@ export default function ChatScreen({ navigation }: Props) {
     let retryTimeout: ReturnType<typeof setTimeout>;
 
     const startListener = (attempt = 0) => {
+      // limitToLast keeps the NEWEST 100 messages (in ascending order).
+      // Plain limit() would return the OLDEST 100 — hiding new messages
+      // once a team passes 100 total.
       const q = query(
         collection(db, 'teams', activeTeamId, 'messages'),
         orderBy('createdAt', 'asc'),
-        limit(100)
+        limitToLast(100)
       );
 
       unsubscribe = onSnapshot(q, (snapshot) => {
