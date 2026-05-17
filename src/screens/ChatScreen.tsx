@@ -20,7 +20,7 @@ import {
   collection,
   query,
   orderBy,
-  limitToLast,
+  limit,
   onSnapshot,
   addDoc,
   doc,
@@ -67,7 +67,6 @@ export default function ChatScreen({ navigation }: Props) {
   const [userProfiles, setUserProfiles] = useState<{ [uid: string]: { displayName: string; photoURL: string | null } }>({});
   const [seenByModalMsg, setSeenByModalMsg] = useState<string | null>(null);
   const flatListRef = useRef<FlatList>(null);
-  const didInitialScroll = useRef(false);
   const currentUser = auth.currentUser;
   const { activeTeamId } = useTeam();
   const insets = useSafeAreaInsets();
@@ -103,8 +102,10 @@ export default function ChatScreen({ navigation }: Props) {
       fontSize: 14,
     },
     messageList: {
-      flexGrow: 1,
       paddingVertical: spacing.md,
+    },
+    emptyInverted: {
+      transform: [{ scaleY: -1 }],
     },
     emptyText: {
       color: colors.textSecondary,
@@ -176,13 +177,12 @@ export default function ChatScreen({ navigation }: Props) {
     let retryTimeout: ReturnType<typeof setTimeout>;
 
     const startListener = (attempt = 0) => {
-      // limitToLast keeps the NEWEST 100 messages (in ascending order).
-      // Plain limit() would return the OLDEST 100 — hiding new messages
-      // once a team passes 100 total.
+      // Newest 100 messages, newest first. Fed to an inverted FlatList so
+      // data[0] renders at the bottom — the standard chat layout.
       const q = query(
         collection(db, 'teams', activeTeamId, 'messages'),
-        orderBy('createdAt', 'asc'),
-        limitToLast(100)
+        orderBy('createdAt', 'desc'),
+        limit(100)
       );
 
       unsubscribe = onSnapshot(q, (snapshot) => {
@@ -190,11 +190,11 @@ export default function ChatScreen({ navigation }: Props) {
           id: d.id,
           ...d.data(),
         })) as Message[];
-        // Sort by createdAt, falling back to clientTimestamp for pending messages
+        // Sort newest-first; fall back to clientTimestamp for pending messages
         msgs.sort((a, b) => {
           const timeA = (a.createdAt || (a as any).clientTimestamp)?.toMillis?.() || Date.now();
           const timeB = (b.createdAt || (b as any).clientTimestamp)?.toMillis?.() || Date.now();
-          return timeA - timeB;
+          return timeB - timeA;
         });
         setMessages(msgs);
         setLoading(false);
@@ -275,26 +275,8 @@ export default function ChatScreen({ navigation }: Props) {
     return unsub;
   }, [activeTeamId]);
 
-  // Scroll to the newest message. Keyed on the last message id (not length)
-  // because limitToLast(100) keeps length constant once a team passes 100.
-  const lastMessageId = messages[messages.length - 1]?.id;
-  useEffect(() => {
-    if (lastMessageId) {
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
-    }
-  }, [lastMessageId]);
-
-  useEffect(() => {
-    const event = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const sub = Keyboard.addListener(event, () => {
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
-    });
-    return () => sub.remove();
-  }, []);
+  // No manual scrolling: the inverted FlatList keeps the newest message at
+  // the bottom and stays put when messages are added.
 
   const handleSend = async (text: string) => {
     if (!currentUser) return;
@@ -451,6 +433,7 @@ export default function ChatScreen({ navigation }: Props) {
 
       <FlatList
         ref={flatListRef}
+        inverted
         keyboardDismissMode="on-drag"
         data={messages}
         keyExtractor={(item) => item.id}
@@ -474,19 +457,11 @@ export default function ChatScreen({ navigation }: Props) {
         }}
         contentContainerStyle={styles.messageList}
         ListEmptyComponent={
-          <View style={styles.center}>
+          <View style={[styles.center, styles.emptyInverted]}>
             <Text style={styles.emptyText}>No messages yet</Text>
             <Text style={styles.emptySubtext}>Be the first to write!</Text>
           </View>
         }
-        onContentSizeChange={() => {
-          // Scroll to bottom ONCE, on first content layout. Doing this on
-          // every content-size change loops against list virtualization.
-          if (!didInitialScroll.current && messages.length > 0) {
-            didInitialScroll.current = true;
-            flatListRef.current?.scrollToEnd({ animated: false });
-          }
-        }}
       />
 
       {uploadingImage && (
