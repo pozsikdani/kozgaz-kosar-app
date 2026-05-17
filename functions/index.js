@@ -47,6 +47,8 @@ exports.onNewMessage = onDocumentCreated('teams/{teamId}/messages/{messageId}', 
 
   // Get push tokens for team members only
   const pushMessages = [];
+  // Dedupe: the same device token must never receive two copies
+  const seenTokens = new Set();
 
   for (const uid of memberUids) {
     // Don't send to the sender
@@ -66,15 +68,19 @@ exports.onNewMessage = onDocumentCreated('teams/{teamId}/messages/{messageId}', 
     // Collect valid push tokens
     if (userData.pushTokens && Array.isArray(userData.pushTokens)) {
       userData.pushTokens.forEach((token) => {
-        if (isExpoPushToken(token)) {
-          pushMessages.push({
-            to: token,
-            sound: 'default',
-            title: teamName ? `${senderName} · ${teamName}` : senderName,
-            body: text.length > 100 ? text.substring(0, 100) + '...' : text,
-            data: { type: 'chat', teamId, messageId },
-          });
+        if (!isExpoPushToken(token)) {
+          console.log(`Skipping invalid token for ${userData.displayName}: ${token}`);
+          return;
         }
+        if (seenTokens.has(token)) return; // already queued for another user
+        seenTokens.add(token);
+        pushMessages.push({
+          to: token,
+          sound: 'default',
+          title: teamName ? `${senderName} · ${teamName}` : senderName,
+          body: text.length > 100 ? text.substring(0, 100) + '...' : text,
+          data: { type: 'chat', teamId, messageId },
+        });
       });
     }
   }

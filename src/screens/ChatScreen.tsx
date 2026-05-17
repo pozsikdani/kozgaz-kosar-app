@@ -227,7 +227,7 @@ export default function ChatScreen({ navigation }: Props) {
 
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        disableNetwork(db).then(() => enableNetwork(db));
+        disableNetwork(db).then(() => enableNetwork(db)).catch(() => {});
         updateLastRead();
       }
     });
@@ -248,17 +248,23 @@ export default function ChatScreen({ navigation }: Props) {
         }));
       setMemberReads(reads);
 
-      // Load user profiles for photoURL
+      // Load user profiles for photoURL (parallel fetch)
+      const profileEntries = await Promise.all(
+        snap.docs.map(async (memberDoc) => {
+          const userSnap = await getDoc(doc(db, 'users', memberDoc.id));
+          if (userSnap.exists()) {
+            const data = userSnap.data();
+            return [memberDoc.id, {
+              displayName: data.displayName || memberDoc.data().displayName || 'Unknown',
+              photoURL: data.photoURL || null,
+            }] as const;
+          }
+          return null;
+        })
+      );
       const profiles: { [uid: string]: { displayName: string; photoURL: string | null } } = {};
-      for (const memberDoc of snap.docs) {
-        const userSnap = await getDoc(doc(db, 'users', memberDoc.id));
-        if (userSnap.exists()) {
-          const data = userSnap.data();
-          profiles[memberDoc.id] = {
-            displayName: data.displayName || memberDoc.data().displayName || 'Unknown',
-            photoURL: data.photoURL || null,
-          };
-        }
+      for (const entry of profileEntries) {
+        if (entry) profiles[entry[0]] = entry[1];
       }
       setUserProfiles(profiles);
     });

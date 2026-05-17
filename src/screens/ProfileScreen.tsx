@@ -16,6 +16,7 @@ import {
   ActivityIndicator,
   Modal,
   Pressable,
+  Linking,
 } from 'react-native';
 import {
   updateProfile,
@@ -33,6 +34,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin } from '../hooks/useAdmin';
 import { useTeam } from '../contexts/TeamContext';
 import { pickImage, takePhoto, uploadProfilePhoto, savePhotoUrl, pickLicenseCard, takeLicenseCardPhoto, uploadLicenseCard } from '../services/profilePhoto';
+import { checkPushStatus, registerForPushNotifications, PushStatus } from '../services/notifications';
 
 const POSITION_OPTIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
 const JERSEY_SIZE_OPTIONS = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
@@ -92,6 +94,10 @@ export default function ProfileScreen({ navigation }: any) {
   const [notifPolls, setNotifPolls] = useState(true);
   const [notifEvents, setNotifEvents] = useState(true);
 
+  // Push notification diagnostic
+  const [pushStatus, setPushStatus] = useState<PushStatus | 'checking'>('checking');
+  const [pushFixing, setPushFixing] = useState(false);
+
   // Password change
   const [showPasswordChange, setShowPasswordChange] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -102,6 +108,54 @@ export default function ProfileScreen({ navigation }: any) {
   useEffect(() => {
     loadProfile();
   }, [activeTeamId]);
+
+  useEffect(() => {
+    runPushCheck();
+  }, []);
+
+  const runPushCheck = async () => {
+    if (!user) return;
+    setPushStatus('checking');
+    try {
+      const result = await checkPushStatus(user.uid);
+      setPushStatus(result.status);
+    } catch (e) {
+      setPushStatus('error');
+    }
+  };
+
+  const handleFixPush = async () => {
+    if (!user) return;
+    // If permission was denied, the only fix is the OS settings screen.
+    if (pushStatus === 'denied') {
+      Linking.openSettings();
+      return;
+    }
+    setPushFixing(true);
+    try {
+      const result = await registerForPushNotifications(user.uid);
+      setPushStatus(result.status);
+      if (result.status === 'active') {
+        Alert.alert('Notifications', 'Notifications are now active on this device.');
+      } else if (result.status === 'denied') {
+        Alert.alert(
+          'Permission needed',
+          'Notifications are turned off for Gametime. Open Settings to enable them.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+          ]
+        );
+      } else {
+        Alert.alert('Notifications', 'Could not enable notifications. Please try again later.');
+      }
+    } catch (e) {
+      setPushStatus('error');
+      Alert.alert('Notifications', 'Could not enable notifications. Please try again later.');
+    } finally {
+      setPushFixing(false);
+    }
+  };
 
   const loadProfile = async () => {
     if (!user) return;
@@ -735,6 +789,19 @@ export default function ProfileScreen({ navigation }: any) {
       color: colors.textSecondary,
       marginTop: 1,
     },
+    pushFixButton: {
+      backgroundColor: colors.accent,
+      borderRadius: 8,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs + 2,
+      minWidth: 90,
+      alignItems: 'center',
+    },
+    pushFixButtonText: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: '600',
+    },
     passwordSection: {
       backgroundColor: colors.card,
       borderRadius: 12,
@@ -1045,6 +1112,43 @@ export default function ProfileScreen({ navigation }: any) {
 
         {/* Notifications */}
         <Text style={styles.sectionHeader}>Notifications</Text>
+
+        {/* Push status diagnostic */}
+        {(() => {
+          const cfg = {
+            checking: { color: colors.textSecondary, icon: 'time-outline', label: 'Checking…', desc: 'Verifying notification setup', action: null },
+            active: { color: colors.success, icon: 'checkmark-circle', label: 'Active on this device', desc: 'You will receive push notifications', action: null },
+            denied: { color: '#f0a000', icon: 'alert-circle', label: 'Turned off', desc: 'Notifications are disabled in system settings', action: 'Open Settings' },
+            error: { color: colors.error, icon: 'close-circle', label: 'Not registered', desc: 'This device is not set up to receive notifications', action: 'Retry' },
+            'not-device': { color: colors.textSecondary, icon: 'phone-portrait-outline', label: 'Not available', desc: 'Push works on a real device only', action: null },
+          }[pushStatus];
+          return (
+            <View style={styles.card}>
+              <View style={styles.notifRow}>
+                <View style={styles.notifInfo}>
+                  <Ionicons name={cfg.icon as any} size={20} color={cfg.color} />
+                  <View>
+                    <Text style={[styles.notifLabel, { color: cfg.color }]}>{cfg.label}</Text>
+                    <Text style={styles.notifDesc}>{cfg.desc}</Text>
+                  </View>
+                </View>
+                {cfg.action && (
+                  <TouchableOpacity
+                    style={styles.pushFixButton}
+                    onPress={handleFixPush}
+                    disabled={pushFixing}
+                  >
+                    {pushFixing ? (
+                      <ActivityIndicator size="small" color={colors.text} />
+                    ) : (
+                      <Text style={styles.pushFixButtonText}>{cfg.action}</Text>
+                    )}
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          );
+        })()}
 
         <View style={styles.card}>
           <View style={styles.notifRow}>

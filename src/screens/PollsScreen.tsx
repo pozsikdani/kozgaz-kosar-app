@@ -120,8 +120,14 @@ export default function PollsScreen({ navigation }: Props) {
   }), [colors]);
 
   useEffect(() => {
+    if (!activeTeamId) {
+      setPolls([]);
+      setLoading(false);
+      return;
+    }
+
     const q = query(
-      collection(db, 'teams', activeTeamId!, 'polls'),
+      collection(db, 'teams', activeTeamId, 'polls'),
       orderBy('createdAt', 'desc')
     );
 

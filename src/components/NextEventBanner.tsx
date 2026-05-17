@@ -34,9 +34,14 @@ export default function NextEventBanner({ onPress }: Props) {
 
   // Fetch next upcoming event (date > now)
   useEffect(() => {
+    if (!activeTeamId) {
+      setEvent(null);
+      return;
+    }
+
     const now = Timestamp.now();
     const q = query(
-      collection(db, 'teams', activeTeamId!, 'events'),
+      collection(db, 'teams', activeTeamId, 'events'),
       where('date', '>', now),
       orderBy('date', 'asc'),
       limit(1)

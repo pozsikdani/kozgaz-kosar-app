@@ -56,12 +56,15 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    let unsubTeams: (() => void) | null = null;
+
     const unsubUser = onSnapshot(doc(db, 'users', uid), (snap) => {
       const data = snap.data();
       const teamIds: string[] = data?.teamIds || [];
       const lastActive: string | undefined = data?.lastActiveTeamId;
 
       if (teamIds.length === 0) {
+        if (unsubTeams) { unsubTeams(); unsubTeams = null; }
         setTeams([]);
         setActiveTeamId(null);
         setActiveTeam(null);
@@ -77,6 +80,9 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
         setActiveTeamId(teamIds[0]);
       }
 
+      // Clean up previous teams listener before creating a new one
+      if (unsubTeams) { unsubTeams(); unsubTeams = null; }
+
       // Fetch team documents
       // Firestore `in` query supports up to 30 items — sufficient for our use case
       const teamsQuery = query(
@@ -84,7 +90,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
         where(documentId(), 'in', teamIds.slice(0, 30))
       );
 
-      const unsubTeams = onSnapshot(teamsQuery, (snapshot) => {
+      unsubTeams = onSnapshot(teamsQuery, (snapshot) => {
         const teamDocs = snapshot.docs.map((d) => ({
           id: d.id,
           ...d.data(),
@@ -92,11 +98,12 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
         setTeams(teamDocs);
         setLoading(false);
       });
-
-      return () => unsubTeams();
     });
 
-    return () => unsubUser();
+    return () => {
+      unsubUser();
+      if (unsubTeams) unsubTeams();
+    };
   }, [uid]);
 
   // 2. When activeTeamId changes, update activeTeam and load membership

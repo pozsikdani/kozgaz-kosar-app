@@ -193,8 +193,14 @@ export default function CalendarScreen({ navigation }: Props) {
   };
 
   useEffect(() => {
+    if (!activeTeamId) {
+      setEvents([]);
+      setLoading(false);
+      return;
+    }
+
     const q = query(
-      collection(db, 'teams', activeTeamId!, 'events'),
+      collection(db, 'teams', activeTeamId, 'events'),
       orderBy('date', 'asc')
     );
 

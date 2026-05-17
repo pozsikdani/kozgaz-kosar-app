@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, View, AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { registerForPushNotifications } from './src/services/notifications';
 import { StatusBar } from 'expo-status-bar';
@@ -174,8 +174,25 @@ function AppContent() {
 
   useEffect(() => {
     if (user) {
-      // Register for push notifications
-      registerForPushNotifications(user.uid);
+      // Register for push notifications (errors handled internally)
+      registerForPushNotifications(user.uid)
+        .then((result) => {
+          if (result.status !== 'active') {
+            console.warn('[push] Registration result:', result.status, result.error || '');
+          }
+        })
+        .catch((e) => console.error('[push] Registration threw:', e));
+
+      // Re-register whenever the app returns to the foreground.
+      // This recovers users whose token failed to save at login (offline,
+      // permission timing) or whose Expo token rotated since.
+      const subscription = AppState.addEventListener('change', (nextState) => {
+        if (nextState === 'active') {
+          registerForPushNotifications(user.uid, { promptIfNeeded: false }).catch(
+            (e) => console.error('[push] Foreground re-register threw:', e)
+          );
+        }
+      });
 
       // Listen for incoming notifications while app is open
       notificationListener.current = Notifications.addNotificationReceivedListener((notification) => {
@@ -186,6 +203,16 @@ function AppContent() {
       responseListener.current = Notifications.addNotificationResponseReceivedListener((response) => {
         // User tapped on notification — could navigate to chat
       });
+
+      return () => {
+        subscription.remove();
+        if (notificationListener.current) {
+          notificationListener.current.remove();
+        }
+        if (responseListener.current) {
+          responseListener.current.remove();
+        }
+      };
     }
 
     return () => {
