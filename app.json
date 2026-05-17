@@ -35,6 +35,12 @@
       }
     },
     "owner": "pozsikdani",
-    "plugins": []
+    "plugins": [],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/dc2824cb-e6d4-4466-a46f-460af1a74e36"
+    }
   }
 }
