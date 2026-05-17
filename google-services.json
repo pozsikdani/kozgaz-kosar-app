@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "214481412794",
+    "project_id": "kozgaz-chat",
+    "storage_bucket": "kozgaz-chat.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:214481412794:android:3200ca1f2984ef4a05d883",
+        "android_client_info": {
+          "package_name": "app.gametime.team"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB9m5ZBaZ_fvyZp_Rwpd7HaA8JiHSDQyFo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

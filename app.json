@@ -26,7 +26,8 @@
         "backgroundColor": "#E87722"
       },
       "package": "app.gametime.team",
-      "versionCode": 6
+      "versionCode": 7,
+      "googleServicesFile": "./google-services.json"
     },
     "extra": {
       "eas": {
