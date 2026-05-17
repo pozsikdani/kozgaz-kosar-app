@@ -67,6 +67,7 @@ export default function ChatScreen({ navigation }: Props) {
   const [userProfiles, setUserProfiles] = useState<{ [uid: string]: { displayName: string; photoURL: string | null } }>({});
   const [seenByModalMsg, setSeenByModalMsg] = useState<string | null>(null);
   const flatListRef = useRef<FlatList>(null);
+  const didInitialScroll = useRef(false);
   const currentUser = auth.currentUser;
   const { activeTeamId } = useTeam();
   const insets = useSafeAreaInsets();
@@ -274,13 +275,16 @@ export default function ChatScreen({ navigation }: Props) {
     return unsub;
   }, [activeTeamId]);
 
+  // Scroll to the newest message. Keyed on the last message id (not length)
+  // because limitToLast(100) keeps length constant once a team passes 100.
+  const lastMessageId = messages[messages.length - 1]?.id;
   useEffect(() => {
-    if (messages.length > 0) {
+    if (lastMessageId) {
       setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
       }, 100);
     }
-  }, [messages.length]);
+  }, [lastMessageId]);
 
   useEffect(() => {
     const event = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -476,7 +480,12 @@ export default function ChatScreen({ navigation }: Props) {
           </View>
         }
         onContentSizeChange={() => {
-          flatListRef.current?.scrollToEnd({ animated: false });
+          // Scroll to bottom ONCE, on first content layout. Doing this on
+          // every content-size change loops against list virtualization.
+          if (!didInitialScroll.current && messages.length > 0) {
+            didInitialScroll.current = true;
+            flatListRef.current?.scrollToEnd({ animated: false });
+          }
         }}
       />
 
