@@ -52,3 +52,6 @@ functions/createTeams.js
 
 # Claude
 .claude/
+
+# Corrupt git backup (safe to delete)
+.git-corrupt-backup/
