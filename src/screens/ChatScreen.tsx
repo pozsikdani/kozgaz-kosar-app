@@ -101,6 +101,9 @@ export default function ChatScreen({ navigation }: Props) {
       color: colors.textSecondary,
       fontSize: 14,
     },
+    chatList: {
+      flex: 1,
+    },
     messageList: {
       paddingVertical: spacing.md,
     },
@@ -434,6 +437,7 @@ export default function ChatScreen({ navigation }: Props) {
       <FlatList
         ref={flatListRef}
         inverted
+        style={styles.chatList}
         keyboardDismissMode="on-drag"
         data={messages}
         keyExtractor={(item) => item.id}
